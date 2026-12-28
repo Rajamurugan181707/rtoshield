@@ -354,15 +354,21 @@ export const HeroGlobeCanvas: React.FC<HeroGlobeCanvasProps> = ({ isActive, onOp
     scene.fog = new THREE.FogExp2(0x060913, 0.034);
 
     // Exact Griflan Labs low-angle wide perspective looking across the curved spherical floor
-    const camera = new THREE.PerspectiveCamera(48, host.clientWidth / host.clientHeight, 0.1, 140);
-    const camState = { y: 13.8, z: 18.5, fov: 56, intro: 0 };
+    // Adapts smoothly for portrait mobile screens so 3D bento clusters stay readable & swipeable
+    const isPortrait = host.clientWidth < 768;
+    const baseCamY = isPortrait ? 9.6 : 7.4;
+    const baseCamZ = isPortrait ? 14.8 : 12.2;
+    const baseFov = isPortrait ? 56 : 48;
+
+    const camera = new THREE.PerspectiveCamera(baseFov, host.clientWidth / host.clientHeight, 0.1, 140);
+    const camState = { y: baseCamY + 6.4, z: baseCamZ + 6.3, fov: baseFov + 8, intro: 0 };
     camera.position.set(0, camState.y, camState.z);
     camera.lookAt(0, -1.9, -3.2);
 
     const introTween = gsap.to(camState, {
-      y: 7.4,
-      z: 12.2,
-      fov: 48,
+      y: baseCamY,
+      z: baseCamZ,
+      fov: baseFov,
       intro: 1,
       duration: 1.45,
       ease: 'expo.out',
@@ -531,8 +537,76 @@ export const HeroGlobeCanvas: React.FC<HeroGlobeCanvasProps> = ({ isActive, onOp
         lastX = e.clientX;
         lastY = e.clientY;
 
-        scrollTarget.x += dx * 0.04;
-        scrollTarget.z += dy * 0.04;
+        const gain = e.pointerType === 'touch' ? 0.058 : 0.04;
+        scrollTarget.x += dx * gain;
+        scrollTarget.z += dy * gain;
+      }
+    };
+
+    // Dedicated mobile touch-swipe + pinch-zoom momentum scrolling (prevents browser overscroll hijack)
+    let touchLastX = 0;
+    let touchLastY = 0;
+    let touchDragDist = 0;
+    let pinchStartDist = 0;
+    let pinchZoomOffset = 0;
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (!activeRef.current) return;
+      if (e.touches.length === 1) {
+        touchLastX = e.touches[0].clientX;
+        touchLastY = e.touches[0].clientY;
+        touchDragDist = 0;
+        dragging = true;
+        setIsDragging(true);
+      } else if (e.touches.length === 2) {
+        pinchStartDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!activeRef.current) return;
+      e.preventDefault();
+      if (e.touches.length === 1) {
+        const t = e.touches[0];
+        const dx = t.clientX - touchLastX;
+        const dy = t.clientY - touchLastY;
+        touchDragDist += Math.hypot(dx, dy);
+        touchLastX = t.clientX;
+        touchLastY = t.clientY;
+
+        scrollTarget.x += dx * 0.062;
+        scrollTarget.z += dy * 0.062;
+
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNdc.x = ((t.clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNdc.y = -((t.clientY - rect.top) / rect.height) * 2 + 1;
+      } else if (e.touches.length === 2 && pinchStartDist > 0) {
+        const curDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        const delta = (pinchStartDist - curDist) * 0.02;
+        pinchZoomOffset = Math.max(-2.5, Math.min(4.5, pinchZoomOffset + delta));
+        pinchStartDist = curDist;
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length === 0) {
+        if (touchDragDist < 10 && activeRef.current) {
+          raycaster.setFromCamera(pointerNdc, camera);
+          const hits = raycaster.intersectObjects(hitProxies, false);
+          if (hits.length > 0) {
+            const idx = hits[0].object.userData.cardIndex as number;
+            setSelectedCluster(cards[idx].cluster);
+          }
+        }
+        dragging = false;
+        pinchStartDist = 0;
+        setIsDragging(false);
       }
     };
 
@@ -551,8 +625,12 @@ export const HeroGlobeCanvas: React.FC<HeroGlobeCanvasProps> = ({ isActive, onOp
     };
 
     const domEl = renderer.domElement;
+    domEl.style.touchAction = 'none';
     domEl.addEventListener('wheel', onWheel, { passive: false });
     domEl.addEventListener('pointerdown', onPointerDown);
+    domEl.addEventListener('touchstart', onTouchStart, { passive: false });
+    domEl.addEventListener('touchmove', onTouchMove, { passive: false });
+    domEl.addEventListener('touchend', onTouchEnd, { passive: true });
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     domEl.addEventListener('pointerleave', onPointerLeave);
@@ -582,8 +660,8 @@ export const HeroGlobeCanvas: React.FC<HeroGlobeCanvasProps> = ({ isActive, onOp
       const speed = Math.hypot(smoothVel.x, smoothVel.z);
 
       const targetCamX = pointerNdc.x * 0.55 - smoothVel.x * 4.5;
-      const targetCamY = camState.y + Math.min(speed * 2.6, 1.7);
-      const targetCamZ = camState.z + Math.min(speed * 3.8, 2.4);
+      const targetCamY = camState.y + Math.min(speed * 2.6, 1.7) + pinchZoomOffset * 0.45;
+      const targetCamZ = camState.z + Math.min(speed * 3.8, 2.4) + pinchZoomOffset;
 
       camera.position.x += (targetCamX - camera.position.x) * 0.07;
       camera.position.y += (targetCamY - camera.position.y) * 0.08;
@@ -649,6 +727,9 @@ export const HeroGlobeCanvas: React.FC<HeroGlobeCanvasProps> = ({ isActive, onOp
       cancelAnimationFrame(rafId);
       domEl.removeEventListener('wheel', onWheel);
       domEl.removeEventListener('pointerdown', onPointerDown);
+      domEl.removeEventListener('touchstart', onTouchStart);
+      domEl.removeEventListener('touchmove', onTouchMove);
+      domEl.removeEventListener('touchend', onTouchEnd);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       domEl.removeEventListener('pointerleave', onPointerLeave);
@@ -674,7 +755,7 @@ export const HeroGlobeCanvas: React.FC<HeroGlobeCanvasProps> = ({ isActive, onOp
       {/* Full-Viewport 3D Curved WebGL Globe */}
       <div
         ref={hostRef}
-        className={`absolute inset-0 z-0 ${
+        className={`absolute inset-0 z-0 touch-none ${
           isDragging ? 'cursor-grabbing' : hoveredTitle ? 'cursor-pointer' : 'cursor-grab'
         }`}
       />
