@@ -1,0 +1,223 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-obsidian: #060913;
+  --text-cream: #f1f5f9;
+  --accent-primary: #22d3ee;
+  --accent-violet: #a855f7;
+  --line-hairline: #1e2e4a;
+  --glass-fill: rgba(6, 9, 19, 0.65);
+  --glass-border: rgba(34, 211, 238, 0.28);
+}
+
+html {
+  background-color: var(--bg-obsidian);
+  color: var(--text-cream);
+  scroll-behavior: auto;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg-obsidian);
+  color: var(--text-cream);
+  font-family: 'Exo 2', sans-serif;
+  line-height: 1.5;
+  overflow-x: hidden;
+  caret-color: var(--accent-primary);
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #060913;
+}
+::-webkit-scrollbar-thumb {
+  background: #1e2e4a;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #22d3ee;
+}
+
+/* Architectural frosted glass pill & edge fade */
+.glass-pill {
+  background: var(--glass-fill);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 0 24px rgba(34, 211, 238, 0.14), 0 8px 32px rgba(0, 0, 0, 0.55);
+}
+
+.marquee-mask {
+  mask-image: linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
+}
+
+@keyframes marqueeScroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marqueeScroll 28s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* UI/UX Pro Max Glittering Neon Typography System (Orbitron + Exo 2 + JetBrains Mono) */
+@keyframes glitterShimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 260% 50%;
+  }
+}
+
+@keyframes glitterPulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 6px rgba(34, 211, 238, 0.85))
+      drop-shadow(0 0 18px rgba(168, 85, 247, 0.55));
+  }
+  50% {
+    filter: drop-shadow(0 0 11px rgba(255, 255, 255, 0.95))
+      drop-shadow(0 0 26px rgba(34, 211, 238, 0.85))
+      drop-shadow(0 0 42px rgba(217, 70, 239, 0.6));
+  }
+}
+
+@keyframes starTwinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.7) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.25) rotate(45deg);
+  }
+}
+
+.glitter-text {
+  background: linear-gradient(
+    110deg,
+    #e0f2fe 0%,
+    #22d3ee 16%,
+    #ffffff 28%,
+    #c084fc 42%,
+    #ffffff 54%,
+    #38bdf8 68%,
+    #f0abfc 82%,
+    #e0f2fe 100%
+  );
+  background-size: 260% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation:
+    glitterShimmer 3.2s linear infinite,
+    glitterPulse 2.4s ease-in-out infinite;
+}
+
+.glitter-violet {
+  background: linear-gradient(
+    110deg,
+    #f5d0fe 0%,
+    #a855f7 18%,
+    #ffffff 32%,
+    #22d3ee 48%,
+    #ffffff 62%,
+    #e879f9 80%,
+    #f5d0fe 100%
+  );
+  background-size: 260% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation:
+    glitterShimmer 2.8s linear infinite reverse,
+    glitterPulse 2.2s ease-in-out infinite;
+}
+
+.sparkle-star {
+  animation: starTwinkle 1.8s ease-in-out infinite;
+}
+
+.neon-cyan {
+  text-shadow:
+    0 0 8px rgba(255, 255, 255, 0.6),
+    0 0 14px rgba(34, 211, 238, 0.85),
+    0 0 28px rgba(34, 211, 238, 0.45);
+}
+
+.neon-violet {
+  text-shadow:
+    0 0 8px rgba(255, 255, 255, 0.55),
+    0 0 14px rgba(168, 85, 247, 0.9),
+    0 0 30px rgba(217, 70, 239, 0.5);
+}
+
+.type-display {
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: 1.12;
+  letter-spacing: 0.04em;
+  background: linear-gradient(
+    110deg,
+    #f8fafc 0%,
+    #22d3ee 20%,
+    #ffffff 34%,
+    #c084fc 52%,
+    #ffffff 66%,
+    #38bdf8 84%,
+    #f8fafc 100%
+  );
+  background-size: 260% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation:
+    glitterShimmer 4s linear infinite,
+    glitterPulse 2.8s ease-in-out infinite;
+}
+
+.type-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.type-micro {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
