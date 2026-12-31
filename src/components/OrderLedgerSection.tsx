@@ -327,11 +327,12 @@ export const OrderLedgerSection: React.FC<OrderLedgerSectionProps> = ({
                       aria-label={`Dispatch status for ${order.order_ref}`}
                       value={order.status}
                       onChange={async (e) => {
-                        await api.updateOrderStatus(
-                          order.id,
-                          e.target.value as OrderItem['status']
-                        );
-                        onRefresh();
+                        try {
+                          await api.updateOrderStatus(order.id, e.target.value as OrderItem['status']);
+                          onRefresh();
+                        } catch (err) {
+                          setBatchError(err instanceof Error ? err.message : 'Status change failed');
+                        }
                       }}
                       className="rounded bg-obsidian border border-hairline px-2.5 py-1.5 text-[11px] font-mono text-cream focus:border-vermilion focus:outline-none"
                     >

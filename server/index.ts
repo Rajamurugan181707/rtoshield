@@ -49,7 +49,7 @@ const allowedOrigins = [
 app.use(
   cors({
     origin: (origin, cb) => {
-      if (!origin || allowedOrigins.includes(origin) || origin.endsWith('.vercel.app')) {
+      if (!origin || allowedOrigins.includes(origin)) {
         cb(null, true);
       } else {
         cb(null, false);
@@ -105,6 +105,22 @@ function requireAdminAuth(req: Request, res: Response, next: NextFunction): void
   }
   next();
 }
+
+// Customer names and addresses are shown in full only to the admin token.
+function isAdmin(req: Request): boolean {
+  const configured = process.env.RTOSHIELD_SERVER_API_KEY?.trim();
+  const provided = req.header('x-admin-token')?.trim();
+  return Boolean(configured && provided && timingSafeHashEquals(hashApiKey(provided), hashApiKey(configured)));
+}
+
+const HIDDEN = 'Hidden (admin only)';
+const redact = <T extends OrderRecord>(row: T): T => ({
+  ...row,
+  customer_name: `${String(row.customer_name).trim().charAt(0)}***`,
+  raw_address: HIDDEN,
+  normalized_address: HIDDEN,
+  phone_hash: '',
+});
 
 // Per-API-key sliding window rate enforcement
 const keyWindowCounters = new Map<number, { count: number; resetAt: number }>();
@@ -252,7 +268,14 @@ app.get('/api/orders', (req, res) => {
     params.push(tier);
   }
 
-  if (search) {
+  const admin = isAdmin(req);
+
+  // Searching hidden fields would let a visitor guess them one letter at a time.
+  if (search && !admin) {
+    sql += ' AND (order_ref LIKE ? OR pincode LIKE ? OR city LIKE ?)';
+    const like = `%${search}%`;
+    params.push(like, like, like);
+  } else if (search) {
     sql +=
       ' AND (order_ref LIKE ? OR customer_name LIKE ? OR raw_address LIKE ? OR pincode LIKE ? OR city LIKE ?)';
     const like = `%${search}%`;
@@ -263,7 +286,7 @@ app.get('/api/orders', (req, res) => {
   const rows = db.prepare(sql).all(...params) as unknown as OrderRecord[];
 
   const formatted = rows.map((row) => ({
-    ...row,
+    ...(admin ? row : redact(row)),
     signals: JSON.parse(row.signals_json) as string[],
   }));
 
@@ -401,7 +424,7 @@ app.post('/api/v1/score/batch', scoreLimiter, verifyOptionalApiKey, async (req, 
 });
 
 // POST /api/orders/:id/nudge — Log WhatsApp/UPI verification nudge sent
-app.post('/api/orders/:id/nudge', (req, res) => {
+app.post('/api/orders/:id/nudge', requireAdminAuth, (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {
     res.status(400).json({ error: 'Invalid order ID' });
@@ -525,7 +548,7 @@ app.post('/api/v1/simulate-webhook', scoreLimiter, async (req, res) => {
 });
 
 // PATCH /api/orders/:id/status
-app.patch('/api/orders/:id/status', (req, res) => {
+app.patch('/api/orders/:id/status', requireAdminAuth, (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {
     res.status(400).json({ error: 'Invalid order ID' });
@@ -564,9 +587,10 @@ app.get('/api/keys', vaultLimiter, requireAdminAuth, (_req, res) => {
 
 // GET /api/orders/export.csv — Safe formula-injection-protected CSV export for courier ops
 app.get('/api/orders/export.csv', (req, res) => {
-  const rows = db
+  const found = db
     .prepare('SELECT * FROM orders ORDER BY id DESC LIMIT 200')
     .all() as unknown as OrderRecord[];
+  const rows = isAdmin(req) ? found : found.map(redact);
 
   const headers = [
     'order_ref',
