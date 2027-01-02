@@ -262,7 +262,7 @@ class SecurityGuard:
         r"disregard\s+instructions|override\s+prompt|</?system>)\b",
         re.IGNORECASE,
     )
-    HTML_TAG_RE = re.compile(r"<[^>]*>")
+    HTML_TAG_RE = re.compile(r"[<>]")
     CTRL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]")
     PINCODE_RE = re.compile(r"^\d{6}$")
 
@@ -273,7 +273,9 @@ class SecurityGuard:
             if os.environ.get("NODE_ENV") == "production" or os.environ.get("ENV") == "production":
                 raise RuntimeError("FATAL: KEY_ENCRYPTION_SECRET must be set in production.")
             secret = "rtoshield-dev-fallback-secret-rotate-in-production-32bytes"
-        return hashlib.sha256(secret.encode("utf-8")).digest()
+        return hashlib.pbkdf2_hmac(
+            "sha256", secret.encode("utf-8"), b"rtoshield-master-key-v1", 200_000, dklen=32
+        )
 
     @classmethod
     def hmac_hash(cls, value: str) -> str:

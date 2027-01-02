@@ -403,7 +403,7 @@ async function tryExternalLlmEnhancement(
 // Sanitize user text against control chars and HTML/script tags before NLP & DB storage
 export function sanitizeText(value: string): string {
   return value
-    .replace(/<[^>]*>/g, '')
+    .replace(/[<>]/g, '')
     .replace(/[\u0000-\u001F\u007F]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();

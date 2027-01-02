@@ -40,7 +40,7 @@ export function decryptSecret(payload: string): string {
 
 export function hashApiKey(rawKey: string): string {
   const pepper = getMasterKey();
-  return crypto.createHmac('sha256', pepper).update(rawKey).digest('hex');
+  return crypto.scryptSync(rawKey, pepper, 32).toString('hex');
 }
 
 export function timingSafeHashEquals(a: string, b: string): boolean {
