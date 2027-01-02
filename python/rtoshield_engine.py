@@ -279,7 +279,9 @@ class SecurityGuard:
 
     @classmethod
     def hmac_hash(cls, value: str) -> str:
-        return hmac.new(cls.master_key_bytes(), value.encode("utf-8"), hashlib.sha256).hexdigest()
+        return hashlib.scrypt(
+            value.encode("utf-8"), salt=cls.master_key_bytes(), n=16384, r=8, p=1, dklen=32
+        ).hex()
 
     @staticmethod
     def timing_safe_equals(a: str, b: str) -> bool:
